@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.DS_Store
+coverage
+*.log
+.expo/
+*.jks
+*.keystore
+!mobile/android/app/debug.keystore

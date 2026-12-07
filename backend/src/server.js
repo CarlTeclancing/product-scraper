@@ -1,0 +1,14 @@
+import express from 'express';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const base=fileURLToPath(new URL('../../',import.meta.url));
+const root=process.env.DATA_DIR||path.join(base,'storage');
+const engine=process.env.ENGINE_URL||'http://127.0.0.1:8000';
+const app=express(); app.use(express.json({limit:'16kb'}));
+app.post('/api/jobs',async(req,res)=>{try{if(req.body.consent!==true)return res.status(400).json({detail:'Permission confirmation required'});const r=await fetch(engine+'/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req.body)});res.status(r.status).json(await r.json())}catch{res.status(502).json({detail:'Engine unavailable'})}});
+app.param('id',(req,res,next,id)=>/^[a-f0-9-]{36}$/.test(id)?next():res.sendStatus(400));
+app.get('/api/jobs/:id',async(req,res)=>{try{res.json(JSON.parse(await fs.readFile(path.join(root,req.params.id,'status.json'),'utf8')))}catch{res.sendStatus(404)}});
+app.get('/api/jobs/:id/files/:file',async(req,res)=>{let f=req.params.file;if(!['export.zip','products.csv','products.json','woocommerce.csv','shopify.csv'].includes(f))return res.sendStatus(404);res.download(path.join(root,req.params.id,f),f)});
+app.get('/api/jobs/:id/images/:file',(req,res)=>{if(!/^[a-f0-9]{64}\.(jpg|png|webp|gif)$/.test(req.params.file))return res.sendStatus(404);res.sendFile(path.join(root,req.params.id,'images',req.params.file))});
+app.use(express.static(path.join(base,'frontend','dist')));app.listen(3000,'127.0.0.1',()=>console.log('Ferox Catalog: http://localhost:3000'));
